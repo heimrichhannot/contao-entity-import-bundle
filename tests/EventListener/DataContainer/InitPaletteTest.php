@@ -38,6 +38,7 @@ class InitPaletteTest extends ContaoTestCase
 
         $GLOBALS['TL_DCA']['tl_entity_import_source'] = [
             'palettes' => [
+                '__selector__' => ['type', 'retrievalType', 'fileType', 'youtubeMode', 'instagramApi'],
                 'instagram' => '{config_legend},instagramApi,instagramAccessToken,refreshAccessToken,fieldMapping;',
                 'linkedin' => '{config_legend},appId,linkedinAccessToken,refreshAccessToken,fieldMapping;',
                 'facebook' => '{config_legend},appId,metaAccessTokenButton,fieldMapping;',
@@ -92,6 +93,34 @@ class InitPaletteTest extends ContaoTestCase
 
         $options = $GLOBALS['TL_DCA']['tl_entity_import_source']['fields']['fieldMapping']['eval']['multiColumnEditor']['fields']['sourceValue']['options'];
         $this->assertSame(['id', 'message', 'full_picture', 'permalink_url', 'created_time', 'status_type'], array_keys($options));
+    }
+
+    /**
+     * Contao's palette builder tries the values of *all* selector fields as palette names. The
+     * instagramApi column defaults to "facebook", which is also the name of the Facebook palette - so
+     * without this a file, database or LinkedIn source was edited with the Facebook palette.
+     */
+    public function testDropsTheSelectorsOfOtherSourceTypes(): void
+    {
+        $this->initPalette(['type' => 'file', 'fileType' => '', 'instagramApi' => 'facebook', 'youtubeMode' => 'channel'], false);
+
+        $this->assertSame(['type', 'retrievalType', 'fileType'], $GLOBALS['TL_DCA']['tl_entity_import_source']['palettes']['__selector__']);
+    }
+
+    public function testKeepsTheSelectorsOfTheSourceType(): void
+    {
+        $this->initPalette(['type' => 'instagram', 'instagramApi' => 'facebook', 'instagramAccessToken' => 'EAA-x'], false);
+
+        $this->assertSame(['type', 'instagramApi'], $GLOBALS['TL_DCA']['tl_entity_import_source']['palettes']['__selector__']);
+    }
+
+    public function testUsesTheSubmittedTypeWhenTheTypeIsBeingChanged(): void
+    {
+        $this->setUpBackendRequest(['FORM_SUBMIT' => 'tl_entity_import_source', 'type' => 'youtube']);
+
+        $this->initPalette(['type' => 'file', 'fileType' => '', 'instagramApi' => 'facebook'], false);
+
+        $this->assertSame(['type', 'youtubeMode'], $GLOBALS['TL_DCA']['tl_entity_import_source']['palettes']['__selector__']);
     }
 
     private function initPalette(array $row, bool $refreshable): void

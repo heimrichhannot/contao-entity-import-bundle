@@ -23,6 +23,7 @@ All notable changes to this project will be documented in this file.
 - Fixed: the source and quick config tables called utils v2's `huh.utils.dca` callbacks (service not found on save/copy); `DateAddedField` instead, and the quick config's parent record options no longer use utils v2's model instance choice
 - Fixed: the source table's onload callback (`initPalette`) was registered for `config.load`, which Contao never calls, so field mapping presets and the source field selects of database, CSV and RSS sources were missing
 - Fixed: undefined `$existing` when merging an item whose record vanished from the merge cache
+- Fixed: file, database and LinkedIn sources were edited with the Facebook palette (app ID/secret, page ID, …): `instagramApi` defaults to `facebook`, and Contao tries every selector value as a palette name. The selectors of other source types are no longer applied
 
 ## [0.25.2] - 2026-06-24
 - Fixed: removed more contao 3 leftovers

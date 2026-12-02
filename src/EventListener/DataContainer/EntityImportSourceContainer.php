@@ -71,6 +71,19 @@ class EntityImportSourceContainer
         self::FILETYPE_XML
     ];
 
+    /**
+     * The palette selectors that belong to one source type only. All other selectors (`type`) apply
+     * to every source.
+     *
+     * @see restrictSelectorsToType()
+     */
+    const TYPE_SELECTORS = [
+        'retrievalType' => self::TYPE_FILE,
+        'fileType' => self::TYPE_FILE,
+        'youtubeMode' => self::TYPE_YOUTUBE,
+        'instagramApi' => self::TYPE_INSTAGRAM,
+    ];
+
     protected $activeBundles;
 
     public function __construct(
@@ -143,6 +156,8 @@ class EntityImportSourceContainer
         }
 
         $dca = &$GLOBALS['TL_DCA'][$dc->table];
+
+        $this->restrictSelectorsToType($dc->table, (string) $sourceModel->type);
 
         // database
         switch ($sourceModel->type) {
@@ -366,6 +381,37 @@ class EntityImportSourceContainer
         $source = $this->conn->fetchAssociative('SELECT * FROM tl_entity_import_source WHERE id = ?', [(int) $dc->id]);
 
         return (false !== $source ? $this->linkedInLogin->getAuthorizationUrl($source) : null) ?? '#';
+    }
+
+    /**
+     * Removes the selectors of the other source types from the palette selectors.
+     *
+     * Contao's palette builder tries the values of *every* selector field of the record as palette
+     * names, and the first one that exists wins. The selector columns keep their (default) values
+     * whatever the source type is - instagramApi defaults to "facebook", which is also the name of the
+     * Facebook palette, so without this a file, database or LinkedIn source is edited with the Facebook
+     * palette.
+     *
+     * While the type is being changed in the form (submitOnChange), the palette is built from the
+     * submitted type, so that is the one used here.
+     */
+    private function restrictSelectorsToType(string $table, string $type): void
+    {
+        $request = $this->requestStack->getCurrentRequest();
+
+        if (null !== $request && $table === $request->request->get('FORM_SUBMIT') && null !== $request->request->get('type')) {
+            $type = (string) $request->request->get('type');
+        }
+
+        if (!\is_array($GLOBALS['TL_DCA'][$table]['palettes']['__selector__'] ?? null)) {
+            return;
+        }
+
+        $selectors = &$GLOBALS['TL_DCA'][$table]['palettes']['__selector__'];
+        $selectors = array_values(array_filter(
+            $selectors,
+            static fn (string $selector): bool => !isset(self::TYPE_SELECTORS[$selector]) || $type === self::TYPE_SELECTORS[$selector],
+        ));
     }
 
     private function addRedirectUriToMetaLoginHelp(int $sourceId): void
