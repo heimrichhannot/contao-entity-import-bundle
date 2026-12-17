@@ -9,16 +9,23 @@
 namespace HeimrichHannot\EntityImportBundle\Source;
 
 use Contao\StringUtil;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 
 class XmlFileSource extends AbstractFileSource
 {
     public function getMappedData(array $options = []): array
     {
         $fileContent = $this->getFileContent();
+        $this->assertFileRetrieved();
 
         $path = explode('.', $this->sourceModel->pathToDataArray);
 
-        $xml = simplexml_load_string($fileContent);
+        $xml = @simplexml_load_string($fileContent);
+
+        if (false === $xml) {
+            throw new SourceException('The file contains no valid XML.');
+        }
+
         $json = json_encode($xml);
         $fileData = json_decode($json, true);
 

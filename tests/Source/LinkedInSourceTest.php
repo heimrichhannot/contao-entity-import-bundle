@@ -9,6 +9,7 @@
 namespace HeimrichHannot\EntityImportBundle\Tests\Source;
 
 use GuzzleHttp\Psr7\Response;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\EntityImportBundle\Source\LinkedInSource;
 
 class LinkedInSourceTest extends SourceTestCase
@@ -100,14 +101,15 @@ class LinkedInSourceTest extends SourceTestCase
         $this->assertCount(1, $this->history);
     }
 
-    public function testShowsTheApiError(): void
+    public function testReportsTheApiError(): void
     {
         $source = $this->createSource(LinkedInSource::class, self::MODEL + ['fieldMapping' => self::mapping(['id'])], [
             new Response(401, [], json_encode(['status' => 401, 'serviceErrorCode' => 65600, 'code' => 'INVALID_ACCESS_TOKEN', 'message' => 'Invalid access token'])),
         ]);
 
-        $this->assertSame([], $source->getMappedData());
-        $this->assertSame(['No posts: HTTP 401: Invalid access token'], $this->getMessages('error'));
+        $this->expectExceptionObject(new SourceException('HTTP 401: Invalid access token'));
+
+        $source->getMappedData();
     }
 
     public function testConvertsLittleTextToPlainText(): void

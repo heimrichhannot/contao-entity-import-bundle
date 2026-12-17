@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- Added: errors of importers with "use cronjob" are mailed to the administrator (or the importer's own address) by default, once until the import has succeeded again; `huh_entity_import.debug.email` turns it on for all or off for all importers
+- Added: the administrator gets an email if an access token cannot be refreshed and expires within 21 days, or if a LinkedIn login has to be repeated (new column `tl_entity_import_source.errorNotificationLock`)
+- Changed: sources throw a `SourceException` if their data cannot be read (API error, missing credentials or file, HTTP error, invalid JSON/XML) instead of returning no items, so such an import fails instead of succeeding with 0 items - and no longer deletes records in mirror mode or before the import
+- Fixed: `huh_entity_import` (`debug.contao_log`, `debug.email`) could not be configured since 0.25.0, so errors were neither logged nor mailed; logging no longer uses `System::log()`, which Contao 5 removed
+- Fixed: a failed import is rolled back before it is reported; the open transaction swallowed the log entry and the notification lock. "Delete before import" is part of the transaction, so a failed import no longer leaves the table without the deleted records
+- Fixed: Instagram error messages contained the access token; posts were requested twice per import
 - Added: Instagram sources can use the Instagram API with Instagram Login (`instagramApi`): the access token alone, media from graph.instagram.com
 - Added: a daily cron refreshes Instagram-Login access tokens that expire within 30 days
 - Added: "Refresh access token now" checkbox on Instagram-Login and LinkedIn sources: saves the source and refreshes its token right away

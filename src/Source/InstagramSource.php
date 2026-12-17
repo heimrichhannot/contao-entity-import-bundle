@@ -3,23 +3,23 @@
 namespace HeimrichHannot\EntityImportBundle\Source;
 
 use Contao\StringUtil;
-use Ausi\SlugGenerator\SlugGenerator;
 use Contao\Message;
 use Contao\CoreBundle\InsertTag\InsertTagParser;
-use GuzzleHttp\Client;
-use GuzzleHttp\Exception\RequestException;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\UtilsBundle\Util\Utils;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class InstagramSource extends AbstractSource
 {
-    const MEDIA_URL = 'https://graph.facebook.com/%s/%s/media?access_token=%s&fields=caption,id,is_shared_to_feed,media_type,media_url,permalink,thumbnail_url,timestamp,username&limit=100';
+    const MEDIA_URL = 'https://graph.facebook.com/%s/%s/media';
 
     /**
      * Instagram API with Instagram Login: the token belongs to the account, so no app or user ID is needed.
      */
-    const INSTAGRAM_LOGIN_MEDIA_URL = 'https://graph.instagram.com/%s/me/media?access_token=%s&fields=caption,id,is_shared_to_feed,media_type,media_url,permalink,thumbnail_url,timestamp,username&limit=100';
+    const INSTAGRAM_LOGIN_MEDIA_URL = 'https://graph.instagram.com/%s/me/media';
+
+    const MEDIA_FIELDS = 'caption,id,is_shared_to_feed,media_type,media_url,permalink,thumbnail_url,timestamp,username';
 
     public function __construct(
         protected EventDispatcherInterface $eventDispatcher,
@@ -36,9 +36,15 @@ class InstagramSource extends AbstractSource
             return [];
         }
 
-        $posts = $this->getInstagramResult();
+        try {
+            $posts = $this->getInstagramResult();
+        } catch (SourceException $e) {
+            Message::addError(StringUtil::specialchars($e->getMessage()));
 
-        if (false === $posts || \count($posts) < 1) {
+            return [];
+        }
+
+        if (\count($posts) < 1) {
             return [];
         }
 
@@ -78,37 +84,22 @@ class InstagramSource extends AbstractSource
         return $data;
     }
 
+    /**
+     * @throws SourceException
+     */
     protected function getInstagramResult(): array
     {
-        $slug = new SlugGenerator();
-        $cacheKey = $slug->generate(md5($this->sourceModel->appId . '-' . $this->sourceModel->instagramAccessToken));
-        $mediaUrl = $this->getMediaUrl();
-
-        $result = $this->getValueFromRemoteCache($cacheKey);
-
-        if (empty($result)) {
-            $client = new Client();
-
-            try {
-                $response = $client->request('get', $mediaUrl);
-            } catch (RequestException $e) {
-                Message::addError($e->getMessage());
-                return [];
-            }
-
-            $responseData = json_decode($response->getBody()->getContents(), true);
-
-            if (isset($responseData['data']) && \is_array($responseData['data'])) {
-                $result = $responseData['data'];
-                $this->storeValueToRemoteCache($mediaUrl, $cacheKey, 'get');
-            } else {
-                return [];
-            }
-        } else {
-            $result = json_decode($result, true)['data'];
+        if (!$this->hasCredentials()) {
+            throw new SourceException('The Instagram access token or the app or user ID is missing.');
         }
 
-        return $result;
+        $result = $this->getJson($this->getMediaUrl(), [
+            'access_token' => $this->sourceModel->instagramAccessToken,
+            'fields' => static::MEDIA_FIELDS,
+            'limit' => 100,
+        ]);
+
+        return array_values(array_filter($result['data'] ?? [], 'is_array'));
     }
 
     protected function getMappedItemData(?array $element, array $mapping): array
@@ -175,15 +166,10 @@ class InstagramSource extends AbstractSource
     protected function getMediaUrl(): string
     {
         if ($this->isInstagramLogin()) {
-            return sprintf(static::INSTAGRAM_LOGIN_MEDIA_URL, $this->sourceModel->metaApiVersion, $this->sourceModel->instagramAccessToken);
+            return sprintf(static::INSTAGRAM_LOGIN_MEDIA_URL, $this->sourceModel->metaApiVersion);
         }
 
-        return sprintf(
-            static::MEDIA_URL,
-            $this->sourceModel->metaApiVersion,
-            $this->sourceModel->instagramUserID,
-            $this->sourceModel->instagramAccessToken
-        );
+        return sprintf(static::MEDIA_URL, $this->sourceModel->metaApiVersion, $this->sourceModel->instagramUserID);
     }
 
     protected function parseDate($date)

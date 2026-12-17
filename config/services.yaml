@@ -8,7 +8,6 @@ services:
     resource: ../src
     exclude:
       - ../src/ContaoManager
-      - ../src/DependencyInjection
       - ../src/Event
       - ../src/Exception
       - ../src/Importer/Importer.php

@@ -9,6 +9,7 @@
 namespace HeimrichHannot\EntityImportBundle\Tests\Source;
 
 use GuzzleHttp\Psr7\Response;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\EntityImportBundle\Source\FacebookSource;
 
 class FacebookSourceTest extends SourceTestCase
@@ -72,21 +73,23 @@ class FacebookSourceTest extends SourceTestCase
         ], $this->requestQuery());
     }
 
-    public function testShowsTheApiErrorWithoutTheToken(): void
+    public function testReportsTheApiErrorWithoutTheToken(): void
     {
         $source = $this->createSource(FacebookSource::class, self::MODEL + ['fieldMapping' => self::mapping(['id'])], [
             new Response(400, [], json_encode(['error' => ['message' => 'Error validating access token', 'type' => 'OAuthException', 'code' => 190]])),
         ]);
 
-        $this->assertSame([], $source->getMappedData());
-        $this->assertSame(['No posts: HTTP 400: Error validating access token'], $this->getMessages('error'));
+        $this->expectExceptionObject(new SourceException('HTTP 400: Error validating access token'));
+
+        $source->getMappedData();
     }
 
     public function testDoesNotAskWithoutPageOrToken(): void
     {
         $source = $this->createSource(FacebookSource::class, ['facebookAccessToken' => ''] + self::MODEL + ['fieldMapping' => self::mapping(['id'])], []);
 
-        $this->assertSame([], $source->getMappedData());
-        $this->assertSame([], $this->history);
+        $this->expectExceptionObject(new SourceException('The Facebook page ID, the access token or the API version is missing.'));
+
+        $source->getMappedData();
     }
 }

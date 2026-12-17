@@ -11,6 +11,7 @@ namespace HeimrichHannot\EntityImportBundle\Source;
 use Contao\File;
 use Contao\FilesModel;
 use Contao\Message;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\EntityImportBundle\Util\CsvReader;
 use HeimrichHannot\EntityImportBundle\Event\AfterCsvFileSourceGetRowEvent;
 
@@ -23,13 +24,13 @@ class CSVFileSource extends AbstractFileSource
         $fileModel = FilesModel::findByUuid($this->sourceModel->fileSRC);
 
         if (null === $fileModel) {
-            return [];
+            throw new SourceException('The file does not exist.');
         }
 
         $file = new File($fileModel->path);
 
         if (null === $file || !$file->exists()) {
-            return [];
+            throw new SourceException('The file does not exist.');
         }
 
         $csv = new CsvReader($file->path);

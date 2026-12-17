@@ -9,16 +9,22 @@
 namespace HeimrichHannot\EntityImportBundle\Source;
 
 use Contao\StringUtil;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 
 class JSONFileSource extends AbstractFileSource
 {
     public function getMappedData(array $options = []): array
     {
         $fileContent = $this->getFileContent();
+        $this->assertFileRetrieved();
 
         $path = explode('.', $this->sourceModel->pathToDataArray);
 
         $fileData = json_decode($fileContent, true);
+
+        if (!\is_array($fileData)) {
+            throw new SourceException('The file contains no valid JSON.');
+        }
 
         if (!empty($path)) {
             $fileData = $this->getDataFromPath($fileData, $path);

@@ -9,6 +9,9 @@
 $lang = &$GLOBALS['TL_LANG']['MSC']['entityImport'];
 
 $lang['exceptionEmailSubject'] = 'Beim Ausführen des Importers "%s" ist ein Fehler aufgetreten';
+$lang['exceptionEmailText'] = "Importer: %s\nFehler: %s\n\nSie erhalten diese Nachricht nur einmal. Erst wenn der Import wieder funktioniert hat, wird ein neuer Fehler erneut gemeldet.";
+$lang['accessTokenEmailSubject'] = 'Das Access-Token der Importquelle "%s" muss geprüft werden';
+$lang['accessTokenEmailText'] = "Importquelle: %s\nAccess-Token gültig bis: %s\nFehler: %s\n\nBitte fordern Sie in der Importquelle ein neues Access-Token an, sonst schlägt der Import nach dem Ablauf fehl. Sie erhalten diese Nachricht nur einmal, bis das Problem behoben ist.";
 $lang['dbConnectionError'] = 'Mit den eingegebenen Zugangsdaten konnte keine Verbindung zu einer Datenbank hergestellt werden.<br><br><strong>Fehler: "%s"</strong>';
 $lang['presetConfirm'] = 'ACHTUNG: Wenn Sie die Vorlage setzen, wird Ihre bisherige Felderabbilung überschrieben. Möchten Sie wirklich fortfahren?';
 $lang['column'] = 'Spalte';

@@ -44,9 +44,16 @@ Install via composer: `composer require heimrichhannot/contao-entity-import-bund
 ```yaml
 huh_entity_import:
   debug:
-    contao_log: true # log errors while importing to contao system log
-    email: false # report errors while importing via email to the admin email defined in the contao settings
+    contao_log: true # log import errors to the Contao system log (default)
+    email: ~ # mail import errors: ~ (default) for importers with "use cronjob" only, true for all, false for none
 ```
+
+An import fails if its source cannot be read (API error, expired access token, missing file, HTTP error, invalid JSON
+or XML) or if writing the records throws an exception. Nothing is deleted or changed then. The error is logged and mailed
+**once**; after the import has succeeded again, the next error is reported again. The mail goes to the administrator's
+address (Contao settings), or to the address set in the importer ("override email address").
+
+Problems with access tokens (see below) are mailed the same way, if an importer with "use cronjob" uses the source.
 
 ## Social media sources
 
@@ -168,7 +175,7 @@ dry-run | false | boolean |Run importer without writing data into database
 Import is executable with contao poor man's cron. The interval of execution is similar to the contao definition.
 The import configuration allows to enable cron execution and picking of the cron interval.
 Possible to choose between `minutely`, `hourly`, `daily`, `weekly`, `monthly` interval. It is recommended to setup
-the debug options in config.yml before importing via cronjob.
+the administrator's email address in the Contao settings before importing via cronjob, as errors are mailed to it.
 
 ### Add custom sources
 

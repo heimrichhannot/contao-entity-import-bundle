@@ -9,9 +9,9 @@
 namespace HeimrichHannot\EntityImportBundle\Source;
 
 use Contao\CoreBundle\InsertTag\InsertTagParser;
-use Contao\Message;
 use Contao\StringUtil;
 use HeimrichHannot\EntityImportBundle\Exception\ApiException;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\UtilsBundle\Util\Utils;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -65,31 +65,25 @@ class YouTubeSource extends AbstractSource
 
     /**
      * @return list<array<string, string>> The videos with the fields in FIELDS
+     *
+     * @throws SourceException
      */
     public function getVideos(): array
     {
         if (!$this->sourceModel->apiKey) {
-            return [];
+            throw new SourceException('The YouTube API key is missing.');
         }
 
-        try {
-            if (null === ($playlistId = $this->getUploadsPlaylistId())) {
-                Message::addError($GLOBALS['TL_LANG']['MSC']['entityImport']['youTubeChannelIdCouldNotBeRetrieved'] ?? 'The YouTube channel could not be found.');
-
-                return [];
-            }
-
-            $result = $this->getJson(static::API_URL.'/playlistItems', [
-                'part' => 'snippet,contentDetails,status',
-                'playlistId' => $playlistId,
-                'maxResults' => 50,
-                'key' => $this->sourceModel->apiKey,
-            ]);
-        } catch (ApiException $e) {
-            Message::addError(sprintf($GLOBALS['TL_LANG']['MSC']['entityImport']['serviceConnectionError'] ?? '%s', StringUtil::specialchars($e->getMessage())));
-
-            return [];
+        if (null === ($playlistId = $this->getUploadsPlaylistId())) {
+            throw new SourceException($GLOBALS['TL_LANG']['MSC']['entityImport']['youTubeChannelIdCouldNotBeRetrieved'] ?? 'The YouTube channel could not be found.');
         }
+
+        $result = $this->getJson(static::API_URL.'/playlistItems', [
+            'part' => 'snippet,contentDetails,status',
+            'playlistId' => $playlistId,
+            'maxResults' => 50,
+            'key' => $this->sourceModel->apiKey,
+        ]);
 
         $videos = [];
 

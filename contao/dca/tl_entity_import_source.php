@@ -613,6 +613,11 @@ $GLOBALS['TL_DCA']['tl_entity_import_source'] = [
             'eval' => ['rgxp' => 'datim', 'datepicker' => true, 'tl_class' => 'w50'],
             'sql' => "varchar(10) NOT NULL default ''",
         ],
+        // set while the access token has a problem the administrator was told about (AccessTokenRefreshCron)
+        'errorNotificationLock' => [
+            'eval' => ['doNotCopy' => true],
+            'sql' => "char(1) NOT NULL default ''",
+        ],
         // ticking it saves the record and refreshes the access token (EntityImportSourceContainer::refreshAccessToken)
         'refreshAccessToken' => [
             'exclude' => true,

@@ -9,9 +9,8 @@
 namespace HeimrichHannot\EntityImportBundle\Source;
 
 use Contao\CoreBundle\InsertTag\InsertTagParser;
-use Contao\Message;
 use Contao\StringUtil;
-use HeimrichHannot\EntityImportBundle\Exception\ApiException;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\UtilsBundle\Util\Utils;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -56,12 +55,15 @@ class FacebookSource extends AbstractSource
         return array_combine($fields, $fields);
     }
 
+    /**
+     * @throws SourceException
+     */
     public function getPosts(): array
     {
         $model = $this->sourceModel;
 
         if (!$model->facebookPageId || !$model->facebookAccessToken || !$model->metaApiVersion) {
-            return [];
+            throw new SourceException('The Facebook page ID, the access token or the API version is missing.');
         }
 
         $query = [
@@ -75,13 +77,7 @@ class FacebookSource extends AbstractSource
             $query['appsecret_proof'] = hash_hmac('sha256', $model->facebookAccessToken, $model->appSecret);
         }
 
-        try {
-            $result = $this->getJson(sprintf(static::POSTS_URL, $model->metaApiVersion, $model->facebookPageId), $query);
-        } catch (ApiException $e) {
-            Message::addError(sprintf($GLOBALS['TL_LANG']['MSC']['entityImport']['serviceConnectionError'] ?? '%s', StringUtil::specialchars($e->getMessage())));
-
-            return [];
-        }
+        $result = $this->getJson(sprintf(static::POSTS_URL, $model->metaApiVersion, $model->facebookPageId), $query);
 
         return array_values(array_filter($result['data'] ?? [], 'is_array'));
     }

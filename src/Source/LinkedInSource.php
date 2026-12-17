@@ -9,9 +9,9 @@
 namespace HeimrichHannot\EntityImportBundle\Source;
 
 use Contao\CoreBundle\InsertTag\InsertTagParser;
-use Contao\Message;
 use Contao\StringUtil;
 use HeimrichHannot\EntityImportBundle\Exception\ApiException;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\UtilsBundle\Util\Utils;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -59,26 +59,22 @@ class LinkedInSource extends AbstractSource
 
     /**
      * @return list<array<string, string|int>> The published posts in the page's feed, with the fields in FIELDS
+     *
+     * @throws SourceException
      */
     public function getPosts(bool $withImages = true): array
     {
         $model = $this->sourceModel;
 
         if (!$model->appPageId || !$model->linkedinAccessToken || !$model->linkedInVersion) {
-            return [];
+            throw new SourceException('The LinkedIn page ID, the access token or the API version is missing.');
         }
 
-        try {
-            $result = $this->getJson(static::API_URL.'/posts', [
-                'author' => 'urn:li:organization:'.trim((string) $model->appPageId),
-                'q' => 'author',
-                'count' => max(1, min(100, (int) $model->numberPosts ?: 20)),
-            ], $this->getHeaders());
-        } catch (ApiException $e) {
-            Message::addError(sprintf($GLOBALS['TL_LANG']['MSC']['entityImport']['serviceConnectionError'] ?? '%s', StringUtil::specialchars($e->getMessage())));
-
-            return [];
-        }
+        $result = $this->getJson(static::API_URL.'/posts', [
+            'author' => 'urn:li:organization:'.trim((string) $model->appPageId),
+            'q' => 'author',
+            'count' => max(1, min(100, (int) $model->numberPosts ?: 20)),
+        ], $this->getHeaders());
 
         $posts = [];
 

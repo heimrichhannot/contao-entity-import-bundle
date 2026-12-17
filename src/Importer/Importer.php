@@ -10,7 +10,6 @@ use Contao\Controller;
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\Database;
-use Contao\Email;
 use Contao\File;
 use Contao\Folder;
 use Contao\Message;
@@ -24,10 +23,11 @@ use HeimrichHannot\EntityImportBundle\Event\AfterItemImportEvent;
 use HeimrichHannot\EntityImportBundle\Event\BeforeFileImportEvent;
 use HeimrichHannot\EntityImportBundle\Event\BeforeImportEvent;
 use HeimrichHannot\EntityImportBundle\Event\BeforeItemImportEvent;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\EntityImportBundle\Model\EntityImportConfigModel;
+use HeimrichHannot\EntityImportBundle\Notification\ErrorNotifier;
 use HeimrichHannot\EntityImportBundle\Source\SourceInterface;
 use HeimrichHannot\EntityImportBundle\Util\EntityImportUtil;
-use Psr\Log\LogLevel;
 use Symfony\Component\Config\Definition\Exception\Exception;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
@@ -56,7 +56,8 @@ class Importer implements ImporterInterface
         protected readonly EntityImportUtil $util,
         protected readonly Slug $slug,
         protected readonly HttpClientInterface $httpClient,
-        protected readonly InsertTagParser $insertTagParser
+        protected readonly InsertTagParser $insertTagParser,
+        protected readonly ErrorNotifier $errorNotifier,
     ) {
     }
 
@@ -73,7 +74,9 @@ class Importer implements ImporterInterface
 
         try {
             $items = $this->getDataFromSource();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $this->sendErrorEmail($e->getMessage());
+
             $this->eventDispatcher->dispatch(new AfterImportEvent([], $this->configModel, $this, $this->source, $this->dryRun), AfterImportEvent::NAME);
 
             return [
@@ -115,7 +118,13 @@ class Importer implements ImporterInterface
     {
         $localizeLabels = $options['localizeLabels'] ?? false;
 
-        $items = $this->getDataFromSource($options);
+        try {
+            $items = $this->getDataFromSource($options);
+        } catch (SourceException $e) {
+            Message::addError(StringUtil::specialchars($e->getMessage()));
+
+            return [];
+        }
 
         $mappedItems = [];
 
@@ -198,7 +207,9 @@ class Importer implements ImporterInterface
         $this->framework->getAdapter(System::class)->loadLanguageFile('tl_entity_import_config');
 
         if ('error' === $result['state']) {
-            $message = $result['error'] ?  'Import failed: '.$result['error'] : $GLOBALS['TL_LANG']['tl_entity_import_config']['error']['errorImport'];
+            // the message is HTML except on the command line
+            $error = $this->io && !$this->webCronMode ? $result['error'] : StringUtil::specialchars($result['error']);
+            $message = $error ? 'Import failed: '.$error : $GLOBALS['TL_LANG']['tl_entity_import_config']['error']['errorImport'];
 
             $this->outputResultMessage($message, static::MESSAGE_TYPE_ERROR);
         } else {
@@ -225,26 +236,33 @@ class Importer implements ImporterInterface
         }
     }
 
+    /**
+     * Logs and mails the error (see ErrorNotifier), once until the import has succeeded again.
+     */
     public function sendErrorEmail(string $errorMessage): void
     {
-        $config = $this->getDebugConfig();
-
         if ($this->configModel->errorNotificationLock || $this->dryRun) {
             return;
         }
 
-        if (isset($config['contao_log']) && $config['contao_log']) {
-            $this->framework->getAdapter(System::class)->log($errorMessage, 'Importer::executeImport', LogLevel::ERROR);
-        }
+        $this->framework->getAdapter(System::class)->loadLanguageFile('default');
 
-        if (isset($config['email']) && $config['email']) {
-            $email = new Email();
-            $email->subject = sprintf($GLOBALS['TL_LANG']['MSC']['entityImport']['exceptionEmailSubject'], $this->configModel->title);
-            $email->text = sprintf('An error occurred on domain "%s"', $this->configModel->cronDomain).' : '.$errorMessage;
-            $email->sendTo($this->configModel->errorNotificationEmail ?: $GLOBALS['TL_CONFIG']['adminEmail']);
-        }
+        $lang = $GLOBALS['TL_LANG']['MSC']['entityImport'] ?? [];
+        $title = sprintf('%s (ID %s)', $this->configModel->title, $this->configModel->id);
 
-        $this->conn->update('tl_entity_import_config', ['errorNotificationLock' => '1'], ['id' => $this->configModel->id]);
+        $this->errorNotifier->log(sprintf('Importer "%s" failed: %s', $title, $errorMessage));
+
+        $sent = $this->errorNotifier->mail(
+            sprintf($lang['exceptionEmailSubject'] ?? 'An error has occurred while executing the importer "%s"', $this->configModel->title),
+            sprintf($lang['exceptionEmailText'] ?? "Importer: %s\nError: %s", $title, $errorMessage),
+            (string) $this->configModel->errorNotificationEmail,
+            (string) $this->configModel->cronDomain,
+            (bool) $this->configModel->useCron,
+        );
+
+        if ($sent) {
+            $this->conn->update('tl_entity_import_config', ['errorNotificationLock' => '1'], ['id' => $this->configModel->id]);
+        }
     }
 
     public function postProcess(string $table, array $mappedItems, array $dbIdMapping, array $dbItemMapping): void
@@ -340,12 +358,13 @@ class Importer implements ImporterInterface
 
         $database = Database::getInstance();
         $table = $this->configModel->targetTable;
-
-        if (!$database->tableExists($table)) {
-            throw new Exception($GLOBALS['TL_LANG']['tl_entity_import_config']['error']['tableDoesNotExist']);
-        }
+        $transactionLevel = $this->conn->getTransactionNestingLevel();
 
         try {
+            if (!$database->tableExists($table)) {
+                throw new Exception($GLOBALS['TL_LANG']['tl_entity_import_config']['error']['tableDoesNotExist']);
+            }
+
             $count = 0;
             $targetTableColumns = $database->getFieldNames($table);
             $targetTableColumnData = [];
@@ -381,9 +400,9 @@ class Importer implements ImporterInterface
                 }
             }
 
-            $this->deleteBeforeImport();
-
             $this->conn->beginTransaction();
+
+            $this->deleteBeforeImport();
 
             foreach ($items as $item) {
                 $mappedItem = $this->applyFieldMappingToSourceItem($item, $mapping);
@@ -539,7 +558,12 @@ class Importer implements ImporterInterface
             }
 
             $this->postProcess($table, $mappedItems, $dbIdMapping, $dbItemMapping);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // otherwise the log entry and the notification lock would be lost with the failed import
+            while ($this->conn->getTransactionNestingLevel() > $transactionLevel) {
+                $this->conn->rollBack();
+            }
+
             $this->stopwatch->stop('contao-entity-import-bundle.id'.$this->configModel->id);
 
             $this->sendErrorEmail($e->getMessage());
@@ -554,7 +578,7 @@ class Importer implements ImporterInterface
 
         $duration = $event->getDuration();
 
-        if ($this->configModel->errorNotificationLock) {
+        if ($this->configModel->errorNotificationLock && !$this->dryRun) {
             $this->conn->update('tl_entity_import_config', ['errorNotificationLock' => ''], ['id' => $this->configModel->id]);
         }
 
@@ -680,17 +704,6 @@ class Importer implements ImporterInterface
         }
 
         $this->dbMergeCache = $cache;
-    }
-
-    protected function getDebugConfig(): ?array
-    {
-        if (!$this->parameterBag->has('huh_entity_import')) {
-            return null;
-        }
-
-        $config = $this->parameterBag->get('huh_entity_import');
-
-        return $config['debug'] ?? [];
     }
 
     protected function deleteBeforeImport()

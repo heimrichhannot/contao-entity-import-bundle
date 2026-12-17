@@ -13,6 +13,7 @@ use Ausi\SlugGenerator\SlugGenerator;
 use HeimrichHannot\EntityImportBundle\EventListener\DataContainer\EntityImportSourceContainer;
 use HeimrichHannot\EntityImportBundle\Event\AfterFileSourceGetContentEvent;
 use HeimrichHannot\EntityImportBundle\Event\BeforeAuthenticationEvent;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use Contao\FilesModel;
 use HeimrichHannot\UtilsBundle\Util\Utils;
 use Contao\CoreBundle\InsertTag\InsertTagParser;
@@ -21,6 +22,11 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 abstract class AbstractFileSource extends AbstractSource
 {
+    /**
+     * Why the last getFileContent() could not read the file, null if it could.
+     */
+    protected ?string $retrievalError = null;
+
     /**
      * AbstractFileSource constructor.
      */
@@ -45,6 +51,7 @@ abstract class AbstractFileSource extends AbstractSource
     public function getFileContent(bool $cache = false): string
     {
         $content = '';
+        $this->retrievalError = null;
         $projectDir = $this->parameterBag->get('kernel.project_dir');
 
         switch ($this->sourceModel->retrievalType) {
@@ -52,6 +59,8 @@ abstract class AbstractFileSource extends AbstractSource
                 $fileModel = FilesModel::findByUuid($this->sourceModel->fileSRC);
 
                 if (null === $fileModel) {
+                    $this->retrievalError = 'The file does not exist.';
+
                     break;
                 }
 
@@ -59,6 +68,8 @@ abstract class AbstractFileSource extends AbstractSource
 
                 if (file_exists($path)) {
                     $content = file_get_contents($path);
+                } else {
+                    $this->retrievalError = 'The file does not exist.';
                 }
 
                 break;
@@ -83,8 +94,9 @@ abstract class AbstractFileSource extends AbstractSource
                     $content = $this->getValueFromRemoteCache($cacheKey);
 
                     if (empty($content)) {
-                        $this->storeValueToRemoteCache($this->sourceModel->sourceUrl, $cacheKey, $this->sourceModel->httpMethod, $event->getAuth());
+                        $result = $this->storeValueToRemoteCache($this->sourceModel->sourceUrl, $cacheKey, $this->sourceModel->httpMethod, $event->getAuth());
                         $content = $this->getValueFromRemoteCache($cacheKey);
+                        $this->setRetrievalErrorFromStatus($result['statusCode']);
                     }
 
                     break;
@@ -92,6 +104,7 @@ abstract class AbstractFileSource extends AbstractSource
 
                 $result = $this->getContentFromUrl($this->sourceModel->httpMethod, $this->sourceModel->sourceUrl, $event->getAuth());
                 $content = $result['result'];
+                $this->setRetrievalErrorFromStatus($result['statusCode']);
 
                 break;
 
@@ -100,14 +113,39 @@ abstract class AbstractFileSource extends AbstractSource
 
                 if (file_exists($path)) {
                     $content = file_get_contents($path);
+                } else {
+                    $this->retrievalError = 'The file does not exist.';
                 }
 
                 break;
         }
 
         $event = $this->eventDispatcher->dispatch(new AfterFileSourceGetContentEvent($content, $this->sourceModel), AfterFileSourceGetContentEvent::NAME);
-        $content = $event->getContent();
 
-        return $content;
+        // a listener provided the content
+        if ($event->getContent() !== $content) {
+            $this->retrievalError = null;
+        }
+
+        return $event->getContent();
+    }
+
+    /**
+     * To be called by getMappedData() after reading the file, so an import does not go on with no or wrong data.
+     *
+     * @throws SourceException
+     */
+    protected function assertFileRetrieved(): void
+    {
+        if (null !== $this->retrievalError) {
+            throw new SourceException($this->retrievalError);
+        }
+    }
+
+    private function setRetrievalErrorFromStatus(int $statusCode): void
+    {
+        if ($statusCode < 200 || $statusCode > 299) {
+            $this->retrievalError = 0 === $statusCode ? 'The URL could not be reached.' : sprintf('The URL answered with HTTP %s.', $statusCode);
+        }
     }
 }

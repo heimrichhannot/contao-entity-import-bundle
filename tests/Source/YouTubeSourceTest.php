@@ -9,6 +9,7 @@
 namespace HeimrichHannot\EntityImportBundle\Tests\Source;
 
 use GuzzleHttp\Psr7\Response;
+use HeimrichHannot\EntityImportBundle\Exception\SourceException;
 use HeimrichHannot\EntityImportBundle\Source\YouTubeSource;
 
 class YouTubeSourceTest extends SourceTestCase
@@ -77,12 +78,15 @@ class YouTubeSourceTest extends SourceTestCase
 
     public function testFindsTheChannelByIdOrLegacyUserName(): void
     {
-        $channel = new Response(200, [], json_encode(['items' => []]));
+        $responses = [
+            new Response(200, [], json_encode(['items' => [['contentDetails' => ['relatedPlaylists' => ['uploads' => 'UUabc']]]]])),
+            new Response(200, [], json_encode(['items' => []])),
+        ];
 
-        $this->createSource(YouTubeSource::class, ['youtubeMode' => 'channel', 'youtubeChannel' => 'UCabc'] + self::MODEL + ['fieldMapping' => ''], [$channel])->getVideos();
+        $this->createSource(YouTubeSource::class, ['youtubeMode' => 'channel', 'youtubeChannel' => 'UCabc'] + self::MODEL + ['fieldMapping' => ''], $responses)->getVideos();
         $this->assertSame('UCabc', $this->requestQuery()['id']);
 
-        $this->createSource(YouTubeSource::class, ['youtubeMode' => 'user', 'youtubeUsername' => 'bahnland'] + self::MODEL + ['fieldMapping' => ''], [clone $channel])->getVideos();
+        $this->createSource(YouTubeSource::class, ['youtubeMode' => 'user', 'youtubeUsername' => 'bahnland'] + self::MODEL + ['fieldMapping' => ''], $responses)->getVideos();
         $this->assertSame('bahnland', $this->requestQuery()['forUsername']);
     }
 
@@ -94,9 +98,9 @@ class YouTubeSourceTest extends SourceTestCase
             new Response(200, [], json_encode(['kind' => 'youtube#channelListResponse', 'pageInfo' => ['totalResults' => 0]])),
         ]);
 
-        $this->assertSame([], $source->getVideos());
-        $this->assertSame(['Channel not found.'], $this->getMessages('error'));
-        $this->assertCount(1, $this->history);
+        $this->expectExceptionObject(new SourceException('Channel not found.'));
+
+        $source->getVideos();
     }
 
     public function testReportsTheApiErrorWithoutTheKey(): void
@@ -105,7 +109,8 @@ class YouTubeSourceTest extends SourceTestCase
             new Response(400, [], json_encode(['error' => ['code' => 400, 'message' => 'API key not valid. Please pass a valid API key.']])),
         ]);
 
-        $this->assertSame([], $source->getVideos());
-        $this->assertSame(['No posts: HTTP 400: API key not valid. Please pass a valid API key.'], $this->getMessages('error'));
+        $this->expectExceptionObject(new SourceException('HTTP 400: API key not valid. Please pass a valid API key.'));
+
+        $source->getVideos();
     }
 }

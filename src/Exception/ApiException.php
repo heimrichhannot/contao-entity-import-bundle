@@ -15,7 +15,7 @@ use GuzzleHttp\Exception\RequestException;
  * A request to a platform's API failed. The message is safe to show in the back end and to log: it never contains
  * the request URL, which may hold an access token or API key (Guzzle's own messages do).
  */
-class ApiException extends \RuntimeException
+class ApiException extends SourceException
 {
     public static function fromGuzzle(GuzzleException $e): static
     {

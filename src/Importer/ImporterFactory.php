@@ -9,6 +9,7 @@
 namespace HeimrichHannot\EntityImportBundle\Importer;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
+use HeimrichHannot\EntityImportBundle\Notification\ErrorNotifier;
 use HeimrichHannot\EntityImportBundle\Source\SourceFactory;
 use HeimrichHannot\EntityImportBundle\Source\SourceInterface;
 use HeimrichHannot\EntityImportBundle\Util\EntityImportUtil;
@@ -34,7 +35,8 @@ class ImporterFactory
         protected EntityImportUtil $util,
         protected Slug $slug,
         protected HttpClientInterface $httpClient,
-        protected InsertTagParser $insertTagParser
+        protected InsertTagParser $insertTagParser,
+        protected ErrorNotifier $errorNotifier,
     ) {
     }
 
@@ -69,7 +71,8 @@ class ImporterFactory
             $this->util,
             $this->slug,
             $this->httpClient,
-            $this->insertTagParser
+            $this->insertTagParser,
+            $this->errorNotifier,
         );
     }
 }

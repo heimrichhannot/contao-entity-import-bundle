@@ -9,6 +9,9 @@
 $lang = &$GLOBALS['TL_LANG']['MSC']['entityImport'];
 
 $lang['exceptionEmailSubject'] = 'An error has occurred while executing the importer "%s"';
+$lang['exceptionEmailText'] = "Importer: %s\nError: %s\n\nYou get this message only once. New errors are reported after the import has worked again.";
+$lang['accessTokenEmailSubject'] = 'The access token of the import source "%s" needs attention';
+$lang['accessTokenEmailText'] = "Import source: %s\nAccess token valid until: %s\nError: %s\n\nPlease request a new access token in the import source, otherwise the import fails once it has expired. You get this message only once until the problem is solved.";
 $lang['dbConnectionError'] = 'Unable to connect to database with the given login data.<br><br><strong>Error: "%s"</strong>';
 $lang['presetConfirm'] = 'ATTENTION: Setting the preset overwrites your current field mapping. Do you really want to continue?';
 $lang['column'] = 'Column';

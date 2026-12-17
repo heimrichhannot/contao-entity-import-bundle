@@ -80,6 +80,7 @@ class RSSFileSource extends AbstractFileSource
         $data = [];
 
         $items = $this->getChannelItems();
+        $this->assertFileRetrieved();
 
         if (\is_array($items) && !empty($items)) {
             foreach ($items as $item) {
