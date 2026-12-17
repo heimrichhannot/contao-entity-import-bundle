@@ -107,7 +107,7 @@ class LinkedInSourceTest extends SourceTestCase
             new Response(401, [], json_encode(['status' => 401, 'serviceErrorCode' => 65600, 'code' => 'INVALID_ACCESS_TOKEN', 'message' => 'Invalid access token'])),
         ]);
 
-        $this->expectExceptionObject(new SourceException('HTTP 401: Invalid access token'));
+        $this->expectExceptionObject(new SourceException('HTTP 401: Invalid access token', 401));
 
         $source->getMappedData();
     }

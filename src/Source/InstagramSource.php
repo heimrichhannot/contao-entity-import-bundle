@@ -10,7 +10,7 @@ use HeimrichHannot\UtilsBundle\Util\Utils;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
-class InstagramSource extends AbstractSource
+class InstagramSource extends AbstractSource implements ApiSourceInterface
 {
     const MEDIA_URL = 'https://graph.facebook.com/%s/%s/media';
 
@@ -84,14 +84,23 @@ class InstagramSource extends AbstractSource
         return $data;
     }
 
+    public function testApi(): void
+    {
+        $this->assertCredentials();
+
+        // the account itself instead of its posts
+        $this->getJson(substr($this->getMediaUrl(), 0, -\strlen('/media')), [
+            'access_token' => $this->sourceModel->instagramAccessToken,
+            'fields' => 'id',
+        ]);
+    }
+
     /**
      * @throws SourceException
      */
     protected function getInstagramResult(): array
     {
-        if (!$this->hasCredentials()) {
-            throw new SourceException('The Instagram access token or the app or user ID is missing.');
-        }
+        $this->assertCredentials();
 
         $result = $this->getJson($this->getMediaUrl(), [
             'access_token' => $this->sourceModel->instagramAccessToken,
@@ -161,6 +170,16 @@ class InstagramSource extends AbstractSource
         }
 
         return $this->sourceModel->appId && $this->sourceModel->instagramAccessToken && $this->sourceModel->instagramUserID;
+    }
+
+    /**
+     * @throws SourceException
+     */
+    protected function assertCredentials(): void
+    {
+        if (!$this->hasCredentials()) {
+            throw new SourceException('The Instagram access token or the app or user ID is missing.');
+        }
     }
 
     protected function getMediaUrl(): string

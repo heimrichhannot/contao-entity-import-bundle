@@ -79,7 +79,7 @@ class FacebookSourceTest extends SourceTestCase
             new Response(400, [], json_encode(['error' => ['message' => 'Error validating access token', 'type' => 'OAuthException', 'code' => 190]])),
         ]);
 
-        $this->expectExceptionObject(new SourceException('HTTP 400: Error validating access token'));
+        $this->expectExceptionObject(new SourceException('HTTP 400: Error validating access token', 400));
 
         $source->getMappedData();
     }

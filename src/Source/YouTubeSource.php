@@ -22,7 +22,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * The channel is found by its ID, its handle (@name) or its legacy user name; its videos are read from its uploads
  * playlist, which costs 1 quota unit per request (a search costs 100 of the 10,000 daily units).
  */
-class YouTubeSource extends AbstractSource
+class YouTubeSource extends AbstractSource implements ApiSourceInterface
 {
     public const MODE_CHANNEL = 'channel';
     public const MODE_HANDLE = 'handle';
@@ -70,13 +70,7 @@ class YouTubeSource extends AbstractSource
      */
     public function getVideos(): array
     {
-        if (!$this->sourceModel->apiKey) {
-            throw new SourceException('The YouTube API key is missing.');
-        }
-
-        if (null === ($playlistId = $this->getUploadsPlaylistId())) {
-            throw new SourceException($GLOBALS['TL_LANG']['MSC']['entityImport']['youTubeChannelIdCouldNotBeRetrieved'] ?? 'The YouTube channel could not be found.');
-        }
+        $playlistId = $this->requireUploadsPlaylistId();
 
         $result = $this->getJson(static::API_URL.'/playlistItems', [
             'part' => 'snippet,contentDetails,status',
@@ -109,6 +103,24 @@ class YouTubeSource extends AbstractSource
         }
 
         return $videos;
+    }
+
+    public function testApi(): void
+    {
+        $this->requireUploadsPlaylistId();
+    }
+
+    /**
+     * @throws SourceException
+     */
+    protected function requireUploadsPlaylistId(): string
+    {
+        if (!$this->sourceModel->apiKey) {
+            throw new SourceException('The YouTube API key is missing.');
+        }
+
+        return $this->getUploadsPlaylistId()
+            ?? throw new SourceException($GLOBALS['TL_LANG']['MSC']['entityImport']['youTubeChannelIdCouldNotBeRetrieved'] ?? 'The YouTube channel could not be found.');
     }
 
     /**

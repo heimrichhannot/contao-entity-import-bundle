@@ -13,8 +13,10 @@ services:
       - ../src/Importer/Importer.php
       - ../src/Importer/ImporterInterface.php
       - ../src/Model
+      - ../src/Monitor
       - ../src/Source/AbstractFileSource.php
       - ../src/Source/AbstractSource.php
+      - ../src/Source/ApiSourceInterface.php
       - ../src/Source/CSVFileSource.php
       - ../src/Source/DatabaseSource.php
       - ../src/Source/JSONFileSource.php

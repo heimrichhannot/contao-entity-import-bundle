@@ -8,6 +8,8 @@
 
 namespace HeimrichHannot\EntityImportBundle;
 
+use HeimrichHannot\ContaoMonitorHealthApi\Api\ApiCheckInterface;
+use HeimrichHannot\EntityImportBundle\Monitor\ImportSourceApiCheck;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -51,5 +53,10 @@ class HeimrichHannotContaoEntityImportBundle extends AbstractBundle
     {
         $containerConfigurator->parameters()->set('huh_entity_import', $config);
         $containerConfigurator->import('../config/services.yaml');
+
+        // optional: heimrichhannot/contao-monitorhealth-api
+        if (interface_exists(ApiCheckInterface::class)) {
+            $containerConfigurator->services()->set(ImportSourceApiCheck::class)->autowire()->autoconfigure();
+        }
     }
 }

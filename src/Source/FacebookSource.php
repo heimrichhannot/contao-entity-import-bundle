@@ -18,9 +18,9 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * The posts of a Facebook page (Graph API /{page-id}/posts), read with a page access token that MetaLogin stores.
  */
-class FacebookSource extends AbstractSource
+class FacebookSource extends AbstractSource implements ApiSourceInterface
 {
-    public const POSTS_URL = 'https://graph.facebook.com/%s/%s/posts';
+    public const PAGE_URL = 'https://graph.facebook.com/%s/%s';
 
     public const POST_FIELDS = 'id,message,full_picture,permalink_url,created_time,status_type';
 
@@ -60,26 +60,35 @@ class FacebookSource extends AbstractSource
      */
     public function getPosts(): array
     {
+        $result = $this->request('/posts', ['fields' => static::POST_FIELDS, 'limit' => 100]);
+
+        return array_values(array_filter($result['data'] ?? [], 'is_array'));
+    }
+
+    public function testApi(): void
+    {
+        $this->request('', ['fields' => 'id']);
+    }
+
+    /**
+     * @throws SourceException
+     */
+    protected function request(string $path, array $query): array
+    {
         $model = $this->sourceModel;
 
         if (!$model->facebookPageId || !$model->facebookAccessToken || !$model->metaApiVersion) {
             throw new SourceException('The Facebook page ID, the access token or the API version is missing.');
         }
 
-        $query = [
-            'fields' => static::POST_FIELDS,
-            'limit' => 100,
-            'access_token' => $model->facebookAccessToken,
-        ];
+        $query['access_token'] = $model->facebookAccessToken;
 
         // required if the app demands it ("Require App Secret"), harmless otherwise
         if ($model->appSecret) {
             $query['appsecret_proof'] = hash_hmac('sha256', $model->facebookAccessToken, $model->appSecret);
         }
 
-        $result = $this->getJson(sprintf(static::POSTS_URL, $model->metaApiVersion, $model->facebookPageId), $query);
-
-        return array_values(array_filter($result['data'] ?? [], 'is_array'));
+        return $this->getJson(sprintf(static::PAGE_URL, $model->metaApiVersion, $model->facebookPageId).$path, $query);
     }
 
     protected function getMappedItemData(?array $element, array $mapping): array

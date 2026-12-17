@@ -3,6 +3,7 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- Added: with `heimrichhannot/contao-monitorhealth-api` installed, the state of the social media APIs and access tokens is reported to the monitor (`ApiSourceInterface::testApi()`)
 - Added: errors of importers with "use cronjob" are mailed to the administrator (or the importer's own address) by default, once until the import has succeeded again; `huh_entity_import.debug.email` turns it on for all or off for all importers
 - Added: the administrator gets an email if an access token cannot be refreshed and expires within 21 days, or if a LinkedIn login has to be repeated (new column `tl_entity_import_source.errorNotificationLock`)
 - Changed: sources throw a `SourceException` if their data cannot be read (API error, missing credentials or file, HTTP error, invalid JSON/XML) instead of returning no items, so such an import fails instead of succeeding with 0 items - and no longer deletes records in mirror mode or before the import

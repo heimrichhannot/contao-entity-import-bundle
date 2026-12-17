@@ -27,6 +27,6 @@ class ApiException extends SourceException
         $data = json_decode((string) $response->getBody(), true);
         $message = $data['error']['message'] ?? $data['error_description'] ?? $data['message'] ?? null;
 
-        return new static(sprintf('HTTP %s%s', $response->getStatusCode(), \is_string($message) ? ': '.$message : ''), 0, $e);
+        return new static(sprintf('HTTP %s%s', $response->getStatusCode(), \is_string($message) ? ': '.$message : ''), $response->getStatusCode(), $e);
     }
 }

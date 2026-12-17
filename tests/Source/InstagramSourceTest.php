@@ -47,7 +47,7 @@ class InstagramSourceTest extends SourceTestCase
             new Response(400, [], json_encode(['error' => ['message' => 'Error validating access token: Session has expired', 'code' => 190]])),
         ]);
 
-        $this->expectExceptionObject(new SourceException('HTTP 400: Error validating access token: Session has expired'));
+        $this->expectExceptionObject(new SourceException('HTTP 400: Error validating access token: Session has expired', 400));
 
         $source->getMappedData();
     }

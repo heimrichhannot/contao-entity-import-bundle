@@ -84,6 +84,13 @@ Answers of the APIs are cached for 5 minutes. Errors show up as back end message
   is unknown). Failures go to the Contao system log. For LinkedIn it also logs an error every day during the last 30
   days of the refresh token, since only a new login helps then.
 
+### Monitoring
+
+If `heimrichhannot/contao-monitorhealth-api` is installed, its endpoint (`/_monitor/health?apis=1`) lists every social
+media source that an importer with "use cronjob" uses: whether the API accepts the credentials (one small request) and
+when the access token expires. A token with fewer than 21 days left is a warning, with fewer than 7 an error, because
+it should have been refreshed by then. Custom sources are not checked.
+
 ### Instagram
 
 - **Instagram API with Instagram Login**: for Instagram professional (business or creator) accounts. Generate a token

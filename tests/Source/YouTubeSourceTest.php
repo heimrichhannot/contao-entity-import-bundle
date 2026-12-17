@@ -109,7 +109,7 @@ class YouTubeSourceTest extends SourceTestCase
             new Response(400, [], json_encode(['error' => ['code' => 400, 'message' => 'API key not valid. Please pass a valid API key.']])),
         ]);
 
-        $this->expectExceptionObject(new SourceException('HTTP 400: API key not valid. Please pass a valid API key.'));
+        $this->expectExceptionObject(new SourceException('HTTP 400: API key not valid. Please pass a valid API key.', 400));
 
         $source->getVideos();
     }

@@ -38,6 +38,9 @@
     "rector/rector": "^2.2",
     "contao/contao-rector": "dev-main"
   },
+  "suggest": {
+    "heimrichhannot/contao-monitorhealth-api": "Reports the state of the social media APIs and access tokens to the H&H monitor"
+  },
   "autoload": {
     "psr-4": {
       "HeimrichHannot\\EntityImportBundle\\": "src/"

@@ -19,7 +19,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * The posts of a LinkedIn company page (Posts API of the Community Management API, scope r_organization_social).
  */
-class LinkedInSource extends AbstractSource
+class LinkedInSource extends AbstractSource implements ApiSourceInterface
 {
     public const API_URL = 'https://api.linkedin.com/rest';
 
@@ -64,17 +64,7 @@ class LinkedInSource extends AbstractSource
      */
     public function getPosts(bool $withImages = true): array
     {
-        $model = $this->sourceModel;
-
-        if (!$model->appPageId || !$model->linkedinAccessToken || !$model->linkedInVersion) {
-            throw new SourceException('The LinkedIn page ID, the access token or the API version is missing.');
-        }
-
-        $result = $this->getJson(static::API_URL.'/posts', [
-            'author' => 'urn:li:organization:'.trim((string) $model->appPageId),
-            'q' => 'author',
-            'count' => max(1, min(100, (int) $model->numberPosts ?: 20)),
-        ], $this->getHeaders());
+        $result = $this->requestPosts(max(1, min(100, (int) $this->sourceModel->numberPosts ?: 20)));
 
         $posts = [];
 
@@ -100,6 +90,29 @@ class LinkedInSource extends AbstractSource
         }
 
         return $posts;
+    }
+
+    public function testApi(): void
+    {
+        $this->requestPosts(1);
+    }
+
+    /**
+     * @throws SourceException
+     */
+    protected function requestPosts(int $count): array
+    {
+        $model = $this->sourceModel;
+
+        if (!$model->appPageId || !$model->linkedinAccessToken || !$model->linkedInVersion) {
+            throw new SourceException('The LinkedIn page ID, the access token or the API version is missing.');
+        }
+
+        return $this->getJson(static::API_URL.'/posts', [
+            'author' => 'urn:li:organization:'.trim((string) $model->appPageId),
+            'q' => 'author',
+            'count' => $count,
+        ], $this->getHeaders());
     }
 
     /**
